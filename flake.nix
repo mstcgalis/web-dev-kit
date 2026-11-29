@@ -3,9 +3,11 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Only for playwright-driver: its version must equal the npm `playwright`
-    # in package.json (1.63.0), or Linux browsers will not launch. 26.05 ships
-    # 1.59.1; unstable had 1.63.0 on 2026-10-05.
+    # For playwright-driver and bun. playwright-driver's version must equal the npm
+    # `playwright` in package.json (1.63.0), or Linux browsers will not launch. 26.05
+    # ships 1.59.1; unstable had 1.63.0 on 2026-10-05.
+    # bun: 26.05's 1.3.13 fails local connections and stalls smoke on Linux (test loop:
+    # 20 of 20 failed; 1.4.2 passed 20 of 20, 2026-11-29).
     nixpkgs-browsers.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
@@ -13,6 +15,7 @@
     let
       systems = [ "aarch64-darwin" "x86_64-linux" "aarch64-linux" ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      bunFor = pkgs: nixpkgs-browsers.legacyPackages.${pkgs.stdenv.hostPlatform.system}.bun;
       src = nixpkgs.lib.fileset.toSource {
         root = ./.;
         fileset = nixpkgs.lib.fileset.unions [ ./bin ./lib ./templates ./package.json ./bun.lock ];
@@ -25,7 +28,7 @@
           pname = "web-dev-kit-node-modules";
           version = "0.2.6";
           inherit src;
-          nativeBuildInputs = [ pkgs.bun ];
+          nativeBuildInputs = [ (bunFor pkgs) ];
           dontConfigure = true;
           buildPhase = ''
             export HOME=$TMPDIR
@@ -50,7 +53,7 @@
             mkdir -p $out/share/web-dev-kit $out/bin
             cp -r bin lib templates package.json $out/share/web-dev-kit/
             ln -s ${node-modules}/node_modules $out/share/web-dev-kit/node_modules
-            makeWrapper ${pkgs.bun}/bin/bun $out/bin/wdk --add-flags $out/share/web-dev-kit/bin/wdk.js
+            makeWrapper ${bunFor pkgs}/bin/bun $out/bin/wdk --add-flags $out/share/web-dev-kit/bin/wdk.js
           '';
         };
         default = wdk;
@@ -106,7 +109,7 @@
             kirby = [ pkgs.php85 pkgs.php85Packages.composer ];
           };
         in pkgs.mkShellNoCC {
-          packages = [ self.packages.${system}.wdk pkgs.just pkgs.bun pkgs.zstd ] ++ stacks.${stack} ++ packages;
+          packages = [ self.packages.${system}.wdk pkgs.just (bunFor pkgs) pkgs.zstd ] ++ stacks.${stack} ++ packages;
           # A flake ref, not browser store paths: lib/browsers.js fetches them when a command launches one.
           shellHook = "export WDK_FLAKE=path:${self}";
         };
