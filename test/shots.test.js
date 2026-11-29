@@ -20,6 +20,9 @@ slow('shots writes a sheet: pages × (engine × viewport), exe engines included'
 	const html = readFileSync(sheet, 'utf8');
 	expect(html.match(/<tr data-path=/g)).toHaveLength(4);
 	expect(html.match(/<th data-col=/g)).toHaveLength(4);
+	// A failed cell has a note and no png: show both, or a CI failure only says "15 of 16".
+	const lost = [...html.matchAll(/<a href="([^"]+)">[\s\S]*?<\/a>([\s\S]*?)<\/td>/g)].filter(([, f]) => !existsSync(join(dirname(sheet), f))).map(([, f, notes]) => `${f} ${notes}`);
+	expect(lost).toEqual([]);
 	const pngs = readdirSync(dirname(sheet)).filter((f) => f.endsWith('.png'));
 	expect(pngs).toHaveLength(16);
 	expect(html).toMatch(/boom/); // the beacon / pageerror note under /broken
