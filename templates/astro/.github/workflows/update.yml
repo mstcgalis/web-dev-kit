@@ -6,6 +6,6 @@ on:
   workflow_dispatch:
 jobs:
   update:
-    uses: mstcgalis/web-dev-kit/.github/workflows/update.yml@e1cf18b297834809c8943ab3633e700faf19e390 # v0.18.0
+    uses: mstcgalis/web-dev-kit/.github/workflows/update.yml@4321267e300775e23d356777dfcb7a1727c56e00 # v0.18.1
     secrets:
       NIX_ACCESS_TOKEN: ${{ secrets.NIX_ACCESS_TOKEN }}
