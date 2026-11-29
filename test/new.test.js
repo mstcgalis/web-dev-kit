@@ -209,16 +209,18 @@ test('new --staging: staging.<domain> from a staging branch, its own key and vps
 	expect(g(v2.bare, 'show', 'site/example-com:tofu/dns/dns.auto.tfvars')).toEndWith('www_redirect_domains = ["example.com"]');
 });
 
+// A fake server listens on port 0 and prints the port it got: a picked one can be taken (EADDRINUSE on CI).
+const portOf = async (srv) => Number(new TextDecoder().decode((await srv.stdout.getReader().read()).value));
+
 test('new after the vps switch: a site on the seed page gets its failed deploy re-run, a deployed one is live', async () => {
 	const root = setup();
 	// Its own process: wdkNew blocks this one. Static seed, kirby seed (php-fpm's 404), deployed.
-	const port = 40000 + Math.floor(Math.random() * 20000);
-	const srv = Bun.spawn(['bun', '-e', `Bun.serve({ port: ${port}, fetch(r) {
+	const srv = Bun.spawn(['bun', '-e', `const s = Bun.serve({ port: 0, fetch(r) {
 		const d = new URL(r.url).pathname.split('/')[1];
 		return d === 'example.com' ? new Response('deploying\\n') : d === 'k.sk' ? new Response('File not found.\\n', { status: 404 }) : new Response('<html>');
-	} }); console.log('up')`], { stdout: 'pipe' });
+	} }); console.log(s.port)`], { stdout: 'pipe' });
 	try {
-		await srv.stdout.getReader().read();
+		const port = await portOf(srv);
 		const env = { WDK_NEW_ORIGIN: `http://127.0.0.1:${port}` };
 		const r = wdkNew(root, ['static', 'site', '--domain', 'example.com', '--vps', 'vps.test', '--staging'], env);
 		expect(r.err).toBe('');
@@ -243,10 +245,9 @@ test('new run bare at a terminal asks for the stack, dir and domain; without one
 test('new --wait polls until the vps entry is switched in, then re-runs the failed deploy', async () => {
 	const root = setup();
 	// Two 502s (the vps entry not live yet), then the seed page.
-	const port = 40000 + Math.floor(Math.random() * 20000);
-	const srv = Bun.spawn(['bun', '-e', `let n = 0; Bun.serve({ port: ${port}, fetch: () => ++n > 2 ? new Response('deploying\\n') : new Response('', { status: 502 }) }); console.log('up')`], { stdout: 'pipe' });
+	const srv = Bun.spawn(['bun', '-e', `let n = 0; const s = Bun.serve({ port: 0, fetch: () => ++n > 2 ? new Response('deploying\\n') : new Response('', { status: 502 }) }); console.log(s.port)`], { stdout: 'pipe' });
 	try {
-		await srv.stdout.getReader().read();
+		const port = await portOf(srv);
 		const r = wdkNew(root, ['static', 'site', '--domain', 'example.com', '--vps', 'vps.test', '--wait'], { WDK_NEW_ORIGIN: `http://127.0.0.1:${port}`, WDK_NEW_WAIT_MS: '20' });
 		expect(r.err).toBe('');
 		expect(r.out.match(/waiting: https:\/\/example\.com\//g)).toHaveLength(1);
