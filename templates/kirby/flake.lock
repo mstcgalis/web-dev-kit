@@ -47,11 +47,11 @@
         "nixpkgs-browsers": "nixpkgs-browsers"
       },
       "locked": {
-        "lastModified": 1795795955,
-        "narHash": "sha256-Wy//NDgVJPT0JVzlZtvnqRR4b8302C322Vr90y7fVQs=",
+        "lastModified": 1795985787,
+        "narHash": "sha256-lfygv5SUu82bM7L7fcqTIDo+LKCHE63iU3tAizYp+vk=",
         "owner": "mstcgalis",
         "repo": "web-dev-kit",
-        "rev": "e1cf18b297834809c8943ab3633e700faf19e390",
+        "rev": "4321267e300775e23d356777dfcb7a1727c56e00",
         "type": "github"
       },
       "original": {
