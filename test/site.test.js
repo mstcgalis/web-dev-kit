@@ -94,7 +94,23 @@ slow('startSite gives up on a server that accepts but never answers', async () =
 	} finally {
 		process.chdir(cwd);
 	}
-}, 20_000);
+}, 45_000);
+
+test('startSite waits out a slow first render', async () => {
+	const dir = mkdtempSync(join(tmpdir(), 'wdk-slowboot-'));
+	// Every request takes 1.5 s: a cold Kirby boot. With the old 1 s probe this read as
+	// "never answered"; the probe has to outwait the render.
+	writeFileSync(join(dir, 'justfile'), "serve-at PORT:\n    bun -e 'Bun.serve({ port: {{PORT}}, fetch: async () => (await Bun.sleep(1500), new Response(\"ok\")) })'\n");
+	const cwd = process.cwd();
+	process.chdir(dir);
+	try {
+		let site;
+		await quietly(async () => { site = await startSite(); });
+		site.stop();
+	} finally {
+		process.chdir(cwd);
+	}
+}, 15_000);
 
 test('startSite keeps a running server quiet, and shows its last lines if it dies mid-run', async () => {
 	const dir = mkdtempSync(join(tmpdir(), 'wdk-dies-'));
